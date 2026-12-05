@@ -98,7 +98,6 @@ Tip: An overview of the most used KDE community apps are listed on the [official
 
 - [Android File Transfer](https://whoozle.github.io/android-file-transfer-linux/) - Reliable MTP client with minimalistic UI.
 - [Ark](https://apps.kde.org/ark/) - Archiving Tool 📌.
-- [cam_mic_tray](https://github.com/6801318d8d/cam_mic_tray) - Tray light, screen frame and message while any program uses the microphone or webcam or shares the screen. Logs every session and can turn them off after N minutes.
 - [dictee](https://github.com/rcspam/dictee) - Push-to-talk voice dictation with KDE Plasma 6 plasmoid, PyQt6 setup wizard, and tray icon. 4 ASR backends (Parakeet, Vosk, Whisper, Canary), post-processing pipeline, translation. 100% local, 25+ languages.
 - [dotplasma](https://github.com/A-Murchison/dotplasma) - A CLI to back up, compare, import, and restore KDE Plasma configurations.
 - [fancontrol-gui](https://github.com/Maldela/fancontrol-gui) - GUI for fancontrol which is part of lm_sensors.
@@ -109,6 +108,7 @@ Tip: An overview of the most used KDE community apps are listed on the [official
 - [KWin-lowlatency](https://github.com/tildearrow/kwin-lowlatency) - An attempt to reduce latency and stuttering in the popular KWin compositor used in KDE.
 - [KWinFT](https://gitlab.com/kwinft/kwinft) - Wayland compositor and X11 window manager.
 - [LocalTranslate](https://github.com/terslang/LocalTranslate) - Offline translation app built with Qt Quick that makes use of Firefox's [neural translation models](https://github.com/mozilla/firefox-translations-models).
+- [On Air](https://github.com/6801318d8d/on_air) - Tray light, screen frame and message while any program uses the microphone or webcam or shares the screen. Logs every session and, when you have been away, asks whether you still need them.
 - [QOwnNotes](https://www.qownnotes.org/) - Note taking app with cloud integration, web and mobile support.
 - [QtPass](https://qtpass.org/) - A multi-platform GUI for [pass](https://www.passwordstore.org/).
 - [Wacom GUI](https://github.com/tb2097/wacom-gui) - Python/PyQt Wacom GUI for KDE.
