@@ -1,0 +1,110 @@
+name: Project maturity
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+    paths:
+      - README.md
+
+permissions:
+  contents: read
+  pull-requests: write
+
+env:
+  MIN_AGE_DAYS: 90
+  # Usage: a project passes if it meets any one of these.
+  MIN_STARS: 10
+  MIN_FORKS: 3
+  MIN_CONTRIBUTORS: 3
+  MAX_INACTIVE_DAYS: 365
+
+concurrency:
+  group: project-maturity-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    if: ${{ !contains(github.event.pull_request.labels.*.name, 'maturity-exempt') }}
+    runs-on: ubuntu-latest
+    steps:
+      # The PR's code is never checked out: only its diff is read through the API.
+      - name: Check added GitHub projects
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          # Main link of each list entry ("- [Name](url)") in README.md lines starting with $1.
+          entries() {
+            gh pr diff "$PR" \
+              | awk '/^diff --git/ { f = ($3 == "a/README.md") } f' \
+              | grep -E "^$1- \[" \
+              | grep -oE '\]\(https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+' \
+              | sed -E 's#^\]\(https://github\.com/##; s#\.git$##' \
+              | tr '[:upper:]' '[:lower:]' \
+              | sort -u || true
+          }
+
+          # Skip entries that were only edited: their link is also on a removed line.
+          repos=$(comm -23 <(entries '\+') <(entries '-'))
+
+          if [ -z "$repos" ]; then
+            echo "No GitHub projects added."
+            exit 0
+          fi
+
+          now=$(date +%s)
+          failed=0
+          report="| Project | Age | Stars | Forks | Contributors | Last push | Result |\n|---|---|---|---|---|---|---|\n"
+
+          for repo in $repos; do
+            if ! data=$(gh api "repos/$repo" 2>/dev/null); then
+              report+="| $repo | - | - | - | - | - | ❌ not found |\n"
+              failed=1
+              continue
+            fi
+
+            created=$(jq -r .created_at <<<"$data")
+            pushed=$(jq -r .pushed_at <<<"$data")
+            stars=$(jq -r .stargazers_count <<<"$data")
+            forks=$(jq -r .forks_count <<<"$data")
+            archived=$(jq -r .archived <<<"$data")
+            contributors=$(gh api "repos/$repo/contributors?per_page=100" --jq '[.[] | select(.type != "Bot")] | length' 2>/dev/null || echo 0)
+            age=$(( (now - $(date -d "$created" +%s)) / 86400 ))
+            inactive=$(( (now - $(date -d "$pushed" +%s)) / 86400 ))
+
+            reasons=()
+            [ "$age" -lt "$MIN_AGE_DAYS" ] && reasons+=("younger than $MIN_AGE_DAYS days")
+            if [ "$stars" -lt "$MIN_STARS" ] && [ "$forks" -lt "$MIN_FORKS" ] && [ "${contributors:-0}" -lt "$MIN_CONTRIBUTORS" ]; then
+              reasons+=("not enough usage")
+            fi
+            [ "$inactive" -gt "$MAX_INACTIVE_DAYS" ] && reasons+=("no push in $MAX_INACTIVE_DAYS days")
+            [ "$archived" = "true" ] && reasons+=("archived")
+
+            if [ ${#reasons[@]} -eq 0 ]; then
+              result="✅"
+            else
+              result="❌ $(IFS=,; echo "${reasons[*]}" | sed 's/,/, /g')"
+              failed=1
+            fi
+
+            report+="| [$repo](https://github.com/$repo) | ${age}d | $stars | $forks | ${contributors:-0} | ${inactive}d ago | $result |\n"
+          done
+
+          if [ "$failed" -eq 1 ]; then
+            header="Thanks for the suggestion! This list only accepts projects with some history: at least $MIN_AGE_DAYS days old, considerable usage ($MIN_STARS+ stars, $MIN_FORKS+ forks or $MIN_CONTRIBUTORS+ contributors), and a push in the last $MAX_INACTIVE_DAYS days. Feel free to open the PR again once the project gets there."
+          else
+            header="All added projects meet the maturity requirements."
+          fi
+
+          printf '%s\n\n%b' "$header" "$report" > comment.md
+          cat comment.md >> "$GITHUB_STEP_SUMMARY"
+
+          # Comment on failure; on success only update an earlier failure comment.
+          commented=$(gh pr view "$PR" --json comments \
+            --jq '[.comments[] | select(.author.login == "github-actions")] | length')
+          if [ "$failed" -eq 1 ] || [ "$commented" -gt 0 ]; then
+            gh pr comment "$PR" --body-file comment.md --edit-last --create-if-none
+          fi
+
+          exit "$failed"
